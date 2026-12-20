@@ -1,7 +1,22 @@
-# TERMO | ترمو
+# EDUVERSE
 
-Local Persian prototype. Open index.html in the project directory or run python3 -m http.server 8080. No dependencies or backend. Use fictional data only. Clear browser site storage to reset.
+نمونهٔ تعاملی با داده‌های محلی و رابط فارسی و انگلیسی. `index.html` را مستقیم باز کنید یا از ریشهٔ مخزن `python3 -m http.server 8080` را اجرا کنید. فایل‌های فونت، تصاویر و آیکون‌ها محلی‌اند.
 
-The app opens on the student dashboard. Switch roles via the header. Student → Missions → Participate → Admin → Review → Approve → Student → Points. For quotes use Marketplace → Request → corresponding vendor → Requests → Send quote → Student → Requests → Accept.
+## مسیر نمایش
 
-The demo shares one local dataset and a single student. Role switching is for preview only. No authentication, IP tracking, real payments, external redirects or security enforcement. Further work includes full campaign types, commerce tools, parental controls, reporting and localization.
+- با «ورود» محیط کاری را انتخاب کنید. داخل پنل‌ها، نام محیط در سربرگ یا منوی حساب برای جابه‌جایی بین نقش‌هاست. آدرس هر بخش قابل باز کردن مستقیم است، مانند `#student/home` یا `#admin/review`.
+- در استودیو تبلیغات کمپین بسازید، در مدیریت مرکزی آن را تأیید کنید و در پنل محصل به مأموریت پاسخ دهید. برای افزودن امتیاز، پاسخ را در صف مدیریت تأیید کنید.
+- در مرکز پاداش یک اعتبار بگیرید. اعتبارهای دستی باید در پنل پذیرنده تأیید شوند. در بازار یک کالا انتخاب و در تسویه اعتبار را اعمال کنید. در پنل فروشنده سفارش را ارسال و تکمیل کنید. سپس در پنل محصل نظر ثبت کنید.
+- برای آزمایش نظارت خانواده، پروفایل دانش‌آموز زیر ۱۸ سال بسازید و دسترسی‌ها را در پنل والد تنظیم کنید.
+
+## ساختار
+
+- `src/modules/` شامل فایل هر پنل و ماژول‌های مشترک بازار و پاداش است. پنل‌ها با `register` گروه‌های منو و توابع نمایش را ثبت می‌کنند.
+- `app.js` پوسته، مسیرها، جست‌وجو، زبان و تم را مدیریت می‌کند. `src/shared/ui.js` ابزارهای فرم، جدول، پنجره و ثبت عملیات را فراهم می‌کند.
+- `model.js` داده‌های نمونه، خواندن ساختار قبلی ترمو و دفتر امتیاز را نگه می‌دارد. `style.css` حاوی قواعد ظاهری مشترک است.
+
+هر نقش یک پروفایل نمایشی دارد و همهٔ نقش‌ها به یک مجموعهٔ داده در localStorage مرورگر وصل‌اند. ثبت‌نام پروفایل همان نقش را به‌روز می‌کند. فقط از اطلاعات ساختگی استفاده کنید. برای شروع دوباره کلید `termoData` را پاک کنید و صفحه را مجدد باز کنید.
+
+پرداخت، تسویه، احراز، کنترل‌های امنیتی، اعلان‌های بیرونی و دستیار هوشمند شبیه‌سازی‌اند. پیوست‌ها حداکثر ۱۸۰ کیلوبایت‌اند و در همان مرورگر ذخیره می‌شوند. متن‌های نمونه عمدتاً فارسی‌اند.
+
+فونت Vazirmatn با مجوز `fonts/OFL.txt`، آیکون‌های Lucide با مجوز `assets/lucide-LICENSE.txt` و عکس‌های نمونه از Unsplash هستند.
