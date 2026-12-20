@@ -30,7 +30,21 @@ function pageLink(p,body,cls='',label=labels[p]){
  return control(body,label,()=>go(p),cls)
 }
 function navigation(){
- return pages().map(p=>pageLink(p,icon(p)+labels[p],p===page?'nav-item active':'nav-item')).join('')
+ const groups = [
+  ['میز کار', ['home','profile','family']],
+  ['خدمات و بازار', ['market','products','services','courses','rewards','orders']],
+  ['مأموریت و مدیریت', ['missions','wallet','ads','review','access','reports']],
+  ['ارتباطات', ['alerts','tickets']]
+ ]
+ return groups.map(([title,keys])=>{
+  const items=keys.filter(p=>pages().includes(p))
+  if(!items.length)return ''
+  return '<div class="nav-group"><small>'+title+'</small>'+items.map(p=>pageLink(p,icon(p)+labels[p],p===page?'nav-item active':'nav-item')).join('')+'</div>'
+ }).join('')
+}
+function mobileNavigation(){
+ const keys=['home','market','missions','wallet','orders'].filter(p=>pages().includes(p)).slice(0,4)
+ return '<nav class="bottom-nav" aria-label="دسترسی سریع">'+keys.map(p=>pageLink(p,icon(p)+labels[p],p===page?'bottom-item active':'bottom-item')).join('')+control(icon('menu')+'بیشتر','بخش‌های دیگر',()=>show('<h2>بخش‌های پنل</h2><nav>'+navigation()+'</nav>'+btn('بستن',()=>modal.close())),'bottom-item')+'</nav>'
 }
 function chooseRole(){
  show('<h2>انتخاب نقش</h2><div class="role-list">'+Object.keys(roles).map(r=>btn(name(r),()=>go('home',r),r===role?'active':'')).join('')+'</div>'+btn('بستن',()=>modal.close()))
@@ -44,22 +58,32 @@ function shell(){
  <div class="workspace"><header><div class="crumb">${menu}${icon('home')} پنل ${name(role)} ${icon('arrow')} <b>${labels[page]}</b></div>
  <div class="tools">${control(icon(dark?'sun':'moon'),dark?'حالت روشن':'حالت تاریک',()=>{localStorage.dark=dark?'0':'1';render()},'round')}${pageLink('alerts',icon('alerts')+(unread?'<i></i>':''),'round',labels.alerts)}
  ${control('<span class="avatar">'+icon('profile')+'</span>'+name(role)+icon('down'),'تغییر نقش، '+name(role),chooseRole,'role')}</div></header>
- <main><div class="page-title"><h1>${page==='home'?'میز کار '+name(role):labels[page]}</h1>${page==='home'?'<time>'+new Intl.DateTimeFormat('fa-IR',{weekday:'long',day:'numeric',month:'long'}).format(new Date())+'</time>':''}</div>${content()}</main></div>`
+ <main><div class="page-title"><h1>${page==='home'?'نمای کلی':labels[page]}</h1>${page==='home'?'<time>'+new Intl.DateTimeFormat('fa-IR',{weekday:'long',day:'numeric',month:'long'}).format(new Date())+'</time>':''}</div>${content()}</main></div>${mobileNavigation()}`
 }
 function sectionHead(title,p){
  return '<div class="section-head"><h2>'+title+'</h2>'+pageLink(p,'مشاهده همه '+icon('arrow'),'text-link')+'</div>'
 }
 function dashboard(){
- if(!['student','parent'].includes(role)){
-  return grid(pages().slice(1).map(p=>pageLink(p,'<span class="tile-icon">'+icon(p)+'</span><b>'+labels[p]+'</b>'+icon('arrow'),'shortcut')))
- }
- const hero=`<section class="balance"><div class="balance-copy"><span>${icon('wallet')} موجودی کیف امتیاز</span><div class="amount">${n(balance())} <small>امتیاز</small></div>${pageLink('wallet','مشاهده کیف امتیاز '+icon('arrow'),'hero-link')}</div>
- <div class="wallet-art" aria-hidden="true"><div class="credit back"></div><div class="credit front"><b>ترمو</b><i class="chip"></i><div class="card-lines"></div><em>✦</em></div></div></section>`
- const metrics=[['missions','مأموریت‌های فعال',db.ads.filter(a=>a.status==='live').length],['orders','درخواست‌های من',db.orders.length],['market','پیشنهادهای بازار',db.offers.filter(o=>o.live).length]]
- const stats='<div class="metrics">'+metrics.map(([p,title,count])=>pageLink(p,'<span class="tile-icon '+p+'">'+icon(p)+'</span><span class="metric-data">'+title+'<strong>'+n(count)+'</strong></span>'+icon('arrow'),'metric',title)).join('')+'</div>'
+ const profile=db.profiles[role]||{}
+ const displayName=esc(t(profile.title||name(role)))
+ const studentView=['student','parent'].includes(role)
+ const actions=studentView
+  ?pageLink('missions',icon('missions')+' مأموریت‌ها','primary')+pageLink('market','مشاهده بازار','hero-link')
+  :pageLink('profile','حساب کاربری','hero-link')
+ const hero=`<section class="welcome"><div><small>پنل ${name(role)}</small><h2>خوش آمدید، ${displayName}</h2><p>${esc(profile.info||'میز کار ترمو')}</p></div><div class="welcome-actions">${actions}</div></section>`
+ const shortcuts='<section class="panel"><h2>دسترسی سریع</h2><div class="quick-grid">'+pages().filter(p=>p!=='home').map(p=>pageLink(p,icon(p)+labels[p],'quick-link')).join('')+'</div></section>'
+ const recent='<section class="panel">'+sectionHead('اعلان‌های اخیر','alerts')+(myAlerts().length?myAlerts().slice(0,4).map(x=>'<div class="recent-item">'+icon('alerts')+'<span>'+esc(t(x.title))+'</span><small>'+(x.read?'خوانده شد':'جدید')+'</small></div>').join(''):'<p class="quiet-empty">فعلاً اعلان جدیدی ندارید.</p>')+'</section>'
+ if(!studentView)return hero+'<div class="dashboard-panels">'+shortcuts+recent+'</div>'
+ const metrics=[
+  ['wallet','امتیاز قابل استفاده',balance(),'موجودی کیف امتیاز'],
+  ['missions','مأموریت‌های فعال',db.ads.filter(a=>a.status==='live').length,'مأموریت‌های قابل انجام'],
+  ['orders','درخواست‌های من',db.orders.length,'خدمات و سفارش‌ها'],
+  ['market','پیشنهادهای بازار',db.offers.filter(o=>o.live).length,'کالاها و خدمات فعال']
+ ]
+ const stats='<div class="metrics">'+metrics.map(([p,title,count,hint])=>pageLink(p,'<span class="metric-heading">'+title+icon(p)+'</span><strong>'+n(count)+'</strong><small>'+hint+'</small>','metric',title)).join('')+'</div>'
  const offers=db.offers.filter(o=>o.live).slice(0,4)
- const market='<section class="panel">'+sectionHead('بازار و خدمات','market')+offers.map(o=>pageLink('market','<span class="tile-icon '+o.owner+'">'+icon(vendors[o.owner])+'</span><span class="item-info"><b>'+esc(t(o.title))+'</b><small>'+name(o.owner)+'</small></span><span class="price">'+pts(o.cost)+'</span>','item',t(o.title))).join('')+(!offers.length?'<p>هنوز پیشنهادی ثبت نشده است.</p>':'')+'</section>'
- const mission=db.ads.find(a=>a.status==='live')
- const missions='<section class="panel">'+sectionHead('مأموریت‌های فعال','missions')+(mission?'<div class="mission-feature"><span class="tile-icon missions">'+icon('missions')+'</span><span class="reward">'+icon('star')+pts(mission.cost)+'</span><h3>'+esc(t(mission.title))+'</h3><p>'+esc(t(mission.question))+'</p>'+pageLink('missions','مشاهده مأموریت '+icon('arrow'),'mission-link')+'</div>':'<p class="empty">فعلاً مأموریت فعالی وجود ندارد.</p>')+'</section>'
- return hero+stats+'<div class="dashboard-panels">'+market+missions+'</div>'
+ const market='<section class="panel">'+sectionHead('خدمات و پیشنهادهای بازار','market')+offers.map(o=>pageLink('market','<span class="tile-icon '+o.owner+'">'+icon(vendors[o.owner])+'</span><span class="item-info"><small>'+name(o.owner)+'</small><b>'+esc(t(o.title))+'</b></span><span class="price">'+pts(o.cost)+'</span>','item',t(o.title))).join('')+(!offers.length?'<p class="quiet-empty">هنوز پیشنهادی ثبت نشده است.</p>':'')+'</section>'
+ const active=db.ads.filter(a=>a.status==='live').slice(0,4)
+ const missions='<section class="panel">'+sectionHead('مأموریت‌های قابل انجام','missions')+(active.length?active.map(m=>pageLink('missions','<span class="item-info"><small>'+esc(t(m.question))+'</small><b>'+esc(t(m.title))+'</b></span><span class="mission-points">+'+n(m.cost)+'</span>','mission-row',t(m.title))).join(''):'<p class="quiet-empty">فعلاً مأموریت فعالی وجود ندارد.</p>')+'</section>'
+ return hero+stats+'<div class="dashboard-panels">'+market+missions+recent+shortcuts+'</div>'
 }
