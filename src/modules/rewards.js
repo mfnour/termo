@@ -88,137 +88,7 @@ function wallet() {
     )
   )
 }
-function mission(a) {
-  const submitted = a.status === 'submitted'
-  const open =
-    available(a) ||
-    (a.status === 'started' && available({ ...a, status: 'live' }))
-  const creative = a.file?.url?.startsWith('data:video/')
-    ? '<video controls width="100%" src="' + esc(a.file.url) + '"></video>'
-    : a.file?.url?.startsWith('data:image/')
-      ? '<img class="detail-photo" src="' + esc(a.file.url) + '" alt="">'
-      : attachment(a.file)
-  const intro =
-    line(a.brand || a.type, a.activity || a.type, badge(a.status)) +
-    line('پاداش پس از تأیید مدیریت|Reward after review', pts(a.cost)) +
-    line(
-      'مهلت|Deadline',
-      a.end || 'آزاد',
-      badge(a.cost >= 200 ? 'متوسط' : 'آسان'),
-    ) +
-    '<p>' +
-    txt(a.content || a.question) +
-    '</p>' +
-    creative
-  if (!open)
-    return show(
-      a.title,
-      intro +
-        line(
-          submitted
-            ? 'در انتظار بررسی مدیر|Awaiting review'
-            : statusText[a.status],
-          a.answer || '',
-        ) +
-        (a.status === 'done' ? link('wallet') : ''),
-    )
-  function answer() {
-    form(
-      a.title,
-      [['answer', a.question, 'area']],
-      (d) => {
-        Object.assign(a, d, { date: today(), status: 'submitted' })
-        notify('admin', a.title, 'مأموریت')
-        return () => {
-          render()
-          mission(a)
-        }
-      },
-      'ارسال برای بررسی|Submit',
-      intro,
-      null,
-      (d) => {
-        if (
-          (a.type === 'خرید' || a.activity === 'تأیید سفارش') &&
-          !db.orders.some(
-            (o) =>
-              o.id === d.answer &&
-              ['paid', 'shipping', 'closed'].includes(o.status),
-          )
-        )
-          return 'شناسه سفارش پرداخت‌شده لازم است'
-        if (
-          (a.type === 'دعوت' || a.activity === 'دعوت رضایتی') &&
-          !db.invites.some((x) => x.code === d.answer && x.consent)
-        )
-          return 'کد دعوت دارای رضایت لازم است'
-      },
-    )
-  }
-  show(
-    a.title,
-    intro +
-      line('شرط تکمیل|Requirement', a.question) +
-      btn(
-        a.status === 'started'
-          ? 'ادامه|Continue'
-          : 'شروع مأموریت|Start mission',
-        () =>
-          change('شروع مأموریت', () => {
-            a.status = 'started'
-            a.reach = 1
-            a.seenDate ??= today()
-            return answer
-          }),
-        'primary',
-      ),
-  )
-}
-function missionCard(a) {
-  return card(
-    a.title,
-    line(a.type, a.end || '', badge(a.status)) +
-      '<p>' +
-      txt(a.question) +
-      '</p>',
-    btn(
-      pts(a.cost) + ' · ' + t('جزئیات|Details'),
-      () => mission(a),
-      'primary',
-      'Target',
-    ),
-  )
-}
-views.missions = () => {
-  if (!allowed('ads'))
-    return empty(
-      'رضایت والد برای نمایش مأموریت‌ها لازم است.|Parent consent required.',
-    )
-  const list = db.ads.filter(
-    (a) =>
-      available(a) ||
-      (['started', 'submitted', 'done', 'rejected'].includes(a.status) &&
-        a.answer) ||
-      a.status === 'started',
-  )
-  return (
-    tabs([
-      ['all', 'همه|All'],
-      ['live', 'جدید|New'],
-      ['started', 'در حال انجام|Started'],
-      ['submitted', 'در بررسی|Pending'],
-      ['done', 'تکمیل‌شده|Completed'],
-    ]) +
-    grid(
-      list
-        .filter(
-          (a) => !state.tab || state.tab === 'all' || a.status === state.tab,
-        )
-        .map(missionCard),
-    )
-  )
-}
-function redeem(p) {
+function redeem(p, campaign) {
   confirmAction(p.title, pts(p.cost) + ' · ' + money(p.credit), () => {
     if (!p.stock || !allowed('buy'))
       throw Error('موجودی یا رضایت والد را بررسی کنید')
@@ -233,6 +103,9 @@ function redeem(p) {
       status: p.manual ? 'pending' : 'done',
       cost: p.cost,
       prize: p.id,
+      shop: p.shop,
+      issuedDate: today(),
+      campaign: campaign?.id,
     })
     notify('partner', p.title, 'پاداش')
     return () => go('coupons')

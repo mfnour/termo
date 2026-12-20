@@ -160,18 +160,16 @@ const tasks = [
   reach: 0,
 }))
 function seed() {
-  const orders = catalog
-    .slice(4, 14)
-    .map((o, i) => ({
-      ...o,
-      id: 'O' + (120 + i),
-      product: o.id,
-      qty: 1,
-      total: Math.round((o.price * (100 - o.discount)) / 100),
-      commission: 12,
-      date: today(-i - 1),
-      status: i < 2 ? 'paid' : 'closed',
-    }))
+  const orders = catalog.slice(4, 14).map((o, i) => ({
+    ...o,
+    id: 'O' + (120 + i),
+    product: o.id,
+    qty: 1,
+    total: Math.round((o.price * (100 - o.discount)) / 100),
+    commission: 12,
+    date: today(-i - 1),
+    status: i < 2 ? 'paid' : 'closed',
+  }))
   const ledger = Array.from({ length: 15 }, (_, i) => ({
     id: 'L' + i,
     date: today(-i),
@@ -203,21 +201,19 @@ function seed() {
       date: o.date,
       read: i > 2,
     })),
-    tickets: orders
-      .slice(0, 8)
-      .map((o, i) => ({
-        title: o.title,
-        from: 'student',
-        note: [
-          'پیگیری زمان تحویل',
-          'درخواست راهنمایی ثبت‌نام',
-          'اصلاح مشخصات فاکتور',
-        ][i % 3],
-        status: i < 3 ? 'new' : 'closed',
-        reply: i < 3 ? '' : 'درخواست بررسی شد.',
-        priority: 'عادی',
-        id: 'T' + i,
-      })),
+    tickets: orders.slice(0, 8).map((o, i) => ({
+      title: o.title,
+      from: 'student',
+      note: [
+        'پیگیری زمان تحویل',
+        'درخواست راهنمایی ثبت‌نام',
+        'اصلاح مشخصات فاکتور',
+      ][i % 3],
+      status: i < 3 ? 'new' : 'closed',
+      reply: i < 3 ? '' : 'درخواست بررسی شد.',
+      priority: 'عادی',
+      id: 'T' + i,
+    })),
     cases: [
       'تعامل مشکوک',
       'حساب تکراری',
@@ -320,6 +316,8 @@ const minor = () => db.age < 18
 const allowed = (key) => !minor() || !!db.limits[key]
 const available = (a) =>
   a.status === 'live' &&
+  !a.paused &&
+  (!a.city || a.city === student().city) &&
   (!a.start || a.start <= today()) &&
   (!a.end || a.end >= today()) &&
   (!a.audience || a.audience === 'همه' || a.audience === student().stage) &&

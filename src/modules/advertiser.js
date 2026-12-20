@@ -1,113 +1,3 @@
-const studioSteps = [
-  [
-    'هدف|Objective',
-    [
-      ['title', 'عنوان کمپین|Campaign title'],
-      ['goal', 'هدف|Goal', ['آگاهی', 'یادگیری', 'تعامل', 'خرید']],
-    ],
-  ],
-  ['نوع تبلیغ|Ad type', [['type', 'نوع|Format', types]]],
-  [
-    'مخاطبان|Audience',
-    [['audience', 'گروه تحصیلی مجاز|Eligible cohort', stages]],
-  ],
-  [
-    'تعریف مأموریت|Mission',
-    [
-      [
-        'activity',
-        'نوع فعالیت|Activity',
-        [
-          'مطالعه و پاسخ',
-          'نظرسنجی',
-          'بازخورد',
-          'بررسی ویژگی',
-          'تأیید سفارش',
-          'دعوت رضایتی',
-        ],
-      ],
-      ['question', 'شرط تکمیل و سؤال|Task and question', 'area'],
-    ],
-  ],
-  [
-    'محتوا|Creative',
-    [
-      ['brand', 'نام برند|Brand'],
-      ['content', 'متن معرفی|Content', 'area'],
-      ['file', 'پیوست اختیاری|Optional file', 'file', '', true],
-    ],
-  ],
-  [
-    'بودجه|Budget',
-    [['budget', 'بودجه به تومان|Budget (IRT)', 'number', 1000000]],
-  ],
-  [
-    'تعرفه و پاداش|Pricing',
-    [
-      [
-        'value',
-        'هزینه تعامل معتبر (تومان)|Verified engagement cost',
-        'number',
-        10000,
-      ],
-      ['cost', 'امتیاز غیرنقدی|Points', 'number', 150],
-    ],
-  ],
-  [
-    'زمان‌بندی|Schedule',
-    [
-      ['start', 'شروع|Start', 'date', today()],
-      ['end', 'پایان|End', 'date', today(30)],
-    ],
-  ],
-  ['پیش‌نمایش|Preview', []],
-  ['بررسی نهایی|Final review', []],
-]
-function builder(i = db.draft.step || 0) {
-  const draft = db.draft
-  const [title, fields] = studioSteps[i]
-  const preview =
-    i >= 8
-      ? studioSteps
-          .slice(0, 8)
-          .flatMap((x) => x[1])
-          .filter((x) => draft[x[0]])
-          .map(([k, l]) => line(l, k === 'file' ? draft[k].name : draft[k]))
-          .join('')
-      : ''
-  form(
-    title,
-    fields.map(([k, l, y, v, opt]) => [
-      k,
-      l,
-      y,
-      y === 'file' ? '' : (draft[k] ?? v),
-      opt,
-    ]),
-    (d) => {
-      Object.assign(draft, d)
-      if (i === 9) {
-        db.ads.unshift({ ...draft, id: uid(), status: 'pending', reach: 0 })
-        db.draft = {}
-        notify('admin', draft.title, 'کمپین')
-        return () => go('ads')
-      }
-      draft.step = i + 1
-      return () => builder(i + 1)
-    },
-    i === 9 ? 'ارسال برای تأیید|Submit for review' : 'بعدی|Next',
-    line('ساخت کمپین|Campaign builder', n(i + 1) + ' / ' + n(10)) +
-      progress((i + 1) * 10) +
-      preview,
-    i ? () => builder(i - 1) : null,
-    (d) => {
-      if (i === 6 && (!d.value || !d.cost || d.value > draft.budget))
-        return 'بودجه و پاداش را بررسی کنید|Check budget and reward'
-      if (i === 7 && (d.end < d.start || d.end < today()))
-        return 'زمان‌بندی معتبر نیست|Invalid dates'
-    },
-  )
-}
 const verified = (a) => a.status === 'done'
 const spent = (a) => (verified(a) ? a.value || 0 : 0)
 function adMetrics(list) {
@@ -119,7 +9,7 @@ function adMetrics(list) {
     ['کل کمپین‌ها|Campaigns', n(list.length), 'Megaphone'],
     [
       'فعال|Active',
-      n(list.filter((a) => a.status === 'live').length),
+      n(list.filter((a) => adState(a) === 'live').length),
       'Target',
     ],
     ['بودجه|Budget', money(budget), 'Wallet'],
@@ -141,6 +31,69 @@ function adMetrics(list) {
     ],
   ])
 }
+function adState(a) {
+  if (a.status === 'live' || a.status === 'started') {
+    if (a.end < today()) return 'پایان‌یافته|Expired'
+    if (a.paused) return 'متوقف|Paused'
+    if (a.start > today()) return 'زمان‌بندی شده|Scheduled'
+  }
+  return a.status
+}
+function campaignDetail(a) {
+  const canPause =
+    role === 'advertiser' &&
+    ['live', 'started'].includes(a.status) &&
+    (!a.end || a.end >= today())
+  show(
+    a.title,
+    adPreview(a) +
+      line(a.activity || a.type, a.question, badge(adState(a))) +
+      line(a.audience, a.city || 'همه') +
+      line(a.start, a.end) +
+      line('هزینهٔ تعامل|Unit cost', money(a.value || 0)) +
+      (a.legacy ? '' : estimateCampaign(a.budget, a.value, a.cost)) +
+      (verified(a)
+        ? line(
+            'بازخورد تأییدشده|Verified feedback',
+            a.feedback || '—',
+            a.rating ? '★ ' + n(a.rating) : '',
+          )
+        : '') +
+      row(
+        btn('پیش‌نمایش بیننده|Viewer preview', () => previewQuiz(a)),
+        canPause
+          ? act(a.paused ? 'ادامه نمایش|Resume' : 'توقف نمایش|Pause', () => {
+              a.paused = !a.paused
+            })
+          : '',
+      ),
+    'wide',
+  )
+}
+function previewQuiz(a) {
+  show(
+    'پیش‌نمایش · بدون امتیاز|Preview · No points',
+    adPreview(a) +
+      (a.quiz
+        ? '<fieldset class="quiz"><legend>' +
+          txt(a.question) +
+          '</legend>' +
+          a.options
+            .map((o, i) =>
+              btn(o, () => {
+                modal.querySelector('output').textContent = t(
+                  i === a.correct
+                    ? 'پاسخ درست|Correct'
+                    : 'دوباره امتحان کنید|Try again',
+                )
+              }),
+            )
+            .join('') +
+          '<output aria-live="polite"></output></fieldset>'
+        : line(a.activity || a.type, a.question)) +
+      row(btn('بازگشت|Back', () => campaignDetail(a))),
+  )
+}
 function campaigns(list = db.ads) {
   return panel(
     titles.ads,
@@ -154,25 +107,140 @@ function campaigns(list = db.ads) {
       ],
       list.map((a) => [
         txt(a.title),
-        badge(a.status),
+        badge(adState(a)),
         a.legacy ? pts(a.budget) : money(a.budget),
         money(spent(a)),
-        btn('جزئیات|Details', () =>
-          show(
-            a.title,
-            line(a.type, a.audience) +
-              line(a.activity || a.type, a.goal) +
-              line(a.start, a.end) +
-              line(a.question, pts(a.cost)) +
-              attachment(a.file) +
-              adMetrics([a]),
-          ),
-        ),
+        btn('جزئیات|Details', () => campaignDetail(a)),
       ]),
     ),
     role === 'advertiser'
       ? btn('ساخت کمپین|Create campaign', () => builder(), 'primary', 'Plus')
       : '',
+  )
+}
+const studioKeys = [
+  'home',
+  'ads',
+  'create',
+  'budget',
+  'performance',
+  'feedback',
+]
+titles.feedback = 'بازخورد مخاطبان|Audience feedback'
+function adResponses() {
+  const list = db.ads.filter(verified)
+  const ratings = list.filter((a) => a.rating)
+  return (
+    metrics([
+      ['تعامل تأییدشده|Verified', n(list.length), 'BadgeCheck'],
+      ['پسندها|Likes', n(list.filter((a) => a.liked).length), 'Heart'],
+      [
+        'امتیاز میانگین از ۵|Mean score / 5',
+        ratings.length
+          ? n(total(ratings, (a) => a.rating) / ratings.length)
+          : '—',
+        'Star',
+      ],
+      [
+        'نظرها|Comments',
+        n(list.filter((a) => a.feedback).length),
+        'MessageCircle',
+      ],
+    ]) +
+    panel(
+      titles.feedback,
+      list
+        .map((a) =>
+          line(
+            a.title,
+            a.feedback || 'بدون نظر|No comment',
+            row(
+              a.liked ? icon('Heart') : '',
+              a.rating ? '★ ' + n(a.rating) : '',
+              btn('جزئیات|Details', () => campaignDetail(a)),
+            ),
+          ),
+        )
+        .join('') ||
+        empty(
+          'بازخوردها بعد از تأیید تعامل نمایش داده می‌شوند.|Feedback appears after approval.',
+        ),
+    )
+  )
+}
+function funding() {
+  const funds = studioFunds()
+  return (
+    campaignNav(studioKeys) +
+    metrics([
+      ['اعتبار تأمین‌شده|Funded', money(funds.deposit), 'Wallet'],
+      ['رزرو کمپین‌ها|Reserved', money(funds.reserved), 'Lock'],
+      ['مصرف تأییدشده|Spent', money(funds.consumed), 'BadgeCheck'],
+      ['اعتبار آزاد|Available', money(funds.free), 'CreditCard'],
+    ]) +
+    '<div class="columns">' +
+    campaignPlanner() +
+    panel(
+      'تاریخچه شارژ آزمایشی|Demo deposits',
+      db.adTopups.map((x) => line(x.date, money(x.amount))).join('') +
+        line('اعتبار اولیه|Initial credit', money(5000000)),
+      btn('شارژ آزمایشی|Top up', chargeBrand, 'primary'),
+    ) +
+    '</div>' +
+    campaigns(db.ads.filter((a) => a.funded))
+  )
+}
+function studioHome() {
+  const portfolio = db.ads.filter((a) => a.status !== 'rejected').slice(0, 3)
+  return (
+    campaignHero(
+      'استودیو تبلیغات|Advertiser studio',
+      'مدیریت کمپین و بازخورد|Campaigns and feedback',
+      'هزینهٔ هر تعامل پس از تأیید پاسخ محصل ثبت می‌شود.|Campaign spend follows verified responses.',
+      'اعتبار آزاد تبلیغات|Available funds',
+      money(studioFunds().free),
+      btn('شارژ آزمایشی|Top up', chargeBrand, 'gold-button', 'Plus'),
+    ) +
+    campaignNav(studioKeys) +
+    panel(
+      'ویترین کمپین‌ها|Campaign portfolio',
+      '<div class="showcase">' +
+        portfolio
+          .map((a) =>
+            button(
+              adCover(a) +
+                '<small>' +
+                txt(a.brand) +
+                ' · ' +
+                txt(adTopics[a.topic]) +
+                '</small><b>' +
+                txt(a.title) +
+                '</b>' +
+                badge(adState(a)),
+              () => campaignDetail(a),
+              'portfolio-item',
+            ),
+          )
+          .join('') +
+        '</div>',
+      link('create', 'کمپین جدید|New campaign', role, 'primary', 'Plus'),
+    ) +
+    metrics([
+      ['مشاهده|Reach', n(total(db.ads, (a) => a.reach)), 'Target'],
+      [
+        'پسند تأییدشده|Verified likes',
+        n(db.ads.filter((a) => verified(a) && a.liked).length),
+        'Heart',
+      ],
+      [
+        'بازخورد تأییدشده|Approved comments',
+        n(db.ads.filter((a) => verified(a) && a.feedback).length),
+        'MessageCircle',
+      ],
+      ['هزینه تعامل‌ها|Spend', money(total(db.ads, spent)), 'Wallet'],
+    ]) +
+    performanceChart() +
+    campaigns()
   )
 }
 Object.assign(titles, {
@@ -287,7 +355,8 @@ const adReport = () =>
   ) +
   campaigns()
 const startCampaign = (defaults = {}) => {
-  Object.assign(db.draft, defaults, { step: 0 })
+  if (defaults.activity === quizType) db.draft = { ...defaults, step: 0 }
+  else Object.assign(db.draft, defaults, { step: 0 })
   builder(0)
 }
 register(
@@ -309,6 +378,7 @@ register(
       'bid',
       'schedule',
       'performance',
+      'feedback',
       'conversion',
       'insights',
       'ab',
@@ -328,18 +398,10 @@ register(
     ],
   },
   {
-    home: () => adMetrics(db.ads) + performanceChart() + campaigns(),
-    ads: () => campaigns(),
-    create: () =>
-      panel(
-        titles.create,
-        progress((db.draft.step || 0) * 10) +
-          btn(
-            db.draft.step ? 'ادامه پیش‌نویس|Continue draft' : 'شروع ساخت|Start',
-            () => builder(),
-            'primary',
-          ),
-      ),
+    home: studioHome,
+    ads: () => campaignNav(studioKeys) + campaigns(),
+    create: campaignCreation,
+    feedback: () => campaignNav(studioKeys) + adResponses(),
     library: () =>
       grid(
         types.map((type) =>
@@ -395,7 +457,7 @@ register(
           )
           .join('') || empty(),
       ),
-    budget: () => adMetrics(db.ads) + campaigns(),
+    budget: funding,
     bid: () =>
       panel(
         titles.bid,
@@ -416,7 +478,7 @@ register(
           )
           .join(''),
       ),
-    performance: adReport,
+    performance: () => campaignNav(studioKeys) + adReport(),
     conversion: () =>
       performanceChart() + campaigns(db.ads.filter((a) => a.type === 'خرید')),
     insights: adReport,

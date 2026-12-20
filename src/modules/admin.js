@@ -36,10 +36,11 @@ function queue() {
           a.question,
           a.legacy ? pts(a.budget) : money(a.budget),
         ) +
-          '<p>' +
-          txt(a.content) +
-          '</p>' +
-          attachment(a.file),
+          adPreview(a) +
+          line(
+            'ظرفیت برآوردی|Projected capacity',
+            n(Math.floor(a.budget / (a.value || a.cost))),
+          ),
         () => {
           a.status = 'live'
           notify('advertiser', a.title)
@@ -55,10 +56,15 @@ function queue() {
         a.title,
         line(a.question, a.answer, pts(a.cost)),
         () => {
-          if (a.status !== 'submitted' || a.value > a.budget)
+          if (
+            a.status !== 'submitted' ||
+            a.value > a.budget ||
+            (a.quiz && a.answer !== a.options[a.correct])
+          )
             throw Error('امکان تأیید وجود ندارد')
           post(a.title, a.cost, 'mission-' + a.id)
           a.status = 'done'
+          a.approvedDate = today()
           notify('advertiser', a.title, 'تعامل')
         },
         () => {

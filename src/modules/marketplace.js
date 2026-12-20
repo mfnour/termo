@@ -281,6 +281,8 @@ function cartView() {
               if (coupon) {
                 coupon.status = 'used'
                 coupon.used = credit
+                coupon.usedDate = today()
+                coupon.channel = 'cart'
                 notify('partner', coupon.title, 'پاداش')
               }
               db.cart = {}
